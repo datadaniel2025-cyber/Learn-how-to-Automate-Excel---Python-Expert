@@ -1,0 +1,89 @@
+/*=========================================================
+    01. CONFIGURATION
+=========================================================*/
+
+options errorabend nosyntaxcheck;
+
+/* Main folder */
+
+%let main_folder = ##:
+
+
+/* User inputs */
+/* Remove these lines when using Prompt Manager */
+
+%let market = ##;
+%let fastest_name = F###;
+%let nlr_name = ##;
+
+/* B rule configuration */
+
+%let match_length = 7;
+%let pcp_codes = ;
+%let keywords = aa|bb;
+
+/* File paths */
+
+%let folder = &main_folder.\&market.;
+
+%let fastest_file = &folder.\&fastest_name.;
+%let nlr_file = &folder.\&nlr_name.;
+
+%let output_file = &folder.\Output\&market._##.xlsx;
+%let removed_file = &folder.\Output\&market._Removed_File.xlsx;
+
+/*=========================================================
+    02. IMPORT ALL RAW DATA
+
+    Import all columns from both Excel workbooks.
+    Preserve original raw datasets.
+=========================================================*/
+
+%macro import_excel(file=, sheet=, output=);
+
+    proc import datafile="&file."
+        out=work.&output.
+        dbms=xlsx replace;
+        sheet="&sheet.";
+        getnames=yes;
+    run;
+
+    %if &syserr. > 4 %then %abort cancel;
+
+%mend;
+
+
+/* FASTEST PRAC */
+
+%import_excel(
+    file=&fastest_file.,
+    sheet=PRAC,
+    output=FASTEST_PRAC_RAW
+);
+
+
+/* FASTEST FAC */
+
+%import_excel(
+    file=&fastest_file.,
+    sheet=FAC,
+    output=FASTEST_FAC_RAW
+);
+
+
+/* NLR PRAC */
+
+%import_excel(
+    file=&nlr_file.,
+    sheet=PRAC,
+    output=NLR_PRAC_RAW
+);
+
+
+/* NLR FAC */
+
+%import_excel(
+    file=&nlr_file.,
+    sheet=FAC,
+    output=NLR_FAC_RAW
+);
