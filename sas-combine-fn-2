@@ -1,107 +1,65 @@
-
 /*=========================================================
-    08. PROC SQL COMPARISON
+    09. SEPARATE FINAL AND REMOVED RECORDS
+
 =========================================================*/
 
-%macro compare_data(type=);
+%macro separate_data(type=);
 
-    proc sql;
+    data work.&type._Final
+         work.&type._Removed;
 
-        create table work.&type._Compared as
+        length Removal_Reason $200;
 
-        select a.*,
+        set work.&type._Compared;
 
-            case
+        Removal_Reason = '';
 
-                when a.Source_Data = "LIBRARY"
+        /* Rule 1: Duplicate LIBRARY records */
 
-                /* Prevent missing keys from matching */
+        if Match = 1 then
 
-                and not missing(a.##)
-                and not missing(a.##)
-                and not missing(a.##)
-                and not missing(a.##)
+            Removal_Reason = "Duplicate Exists in FACETS";
 
-                and exists (
 
-                    select 1
+        /* Separate final and removed records */
 
-                    from work.&type._Prepared as b
+        if not missing(Removal_Reason) then
 
-                    where b.Source_Data = "##"
+            output work.&type._Removed;
 
-                    /* Primary matching keys */
+        else
 
-                    and a.## = b.##
-                    and a.## = b.##
-                    and a.Specialty_Key = b.Specialty_Key
+            output work.&type._Final;
 
-                    and not missing(b.Standard_Address)
+    run;
 
-                    /* House number validation */
+    %if &syserr. > 4 %then %abort cancel;
 
-                    and (
 
-                        a.Starts_With_Number = 0
+    /* Combine all removed records */
 
-                        or b.Starts_With_Number = 0
+    data work.&type._All_Removed;
 
-                        or (
-                            not missing(a.House_Number)
-                            and a.House_Number = b.House_Number
-                        )
+        length Source_Data $10
+               Roster $50
+               Removal_Reason $200;
 
-                    )
+        set work.&type._Removed
+            work.NLR_&type._Excluded(in=a);
 
-                    /* Address matching */
+        if a then do;
 
-                    and (
+            Source_Data = "LIBRARY";
+            Roster = "&market.";
 
-                        /* Layer 1: Original first 7 */
+        end;
 
-                        (
-                            lengthn(a.Original_Address) >= &match_length.
-                            and lengthn(b.Original_Address) >= &match_length.
+    run;
 
-                            and substrn(a.Original_Address,1,&match_length.)
-                              = substrn(b.Original_Address,1,&match_length.)
-                        )
-
-                        or
-
-                        /* Layer 2: Standardized first 7 */
-
-                        (
-                            lengthn(a.Standard_Address) >= &match_length.
-                            and lengthn(b.Standard_Address) >= &match_length.
-
-                            and substrn(a.Standard_Address,1,&match_length.)
-                              = substrn(b.Standard_Address,1,&match_length.)
-                        )
-
-                        or
-
-                        /* Layer 3: Full standardized address */
-
-                        a.Standard_Address = b.Standard_Address
-
-                    )
-
-                )
-
-                then 1
-                else 0
-
-            end as Match
-
-        from work.&type._Prepared as a;
-
-    quit;
-
-    %if &sqlrc. ne 0 %then %abort cancel;
+    %if &syserr. > 4 %then %abort cancel;
 
 %mend;
 
 
-%compare_data(type=PRAC);
-%compare_data(type=FAC);
+%separate_data(type=PRAC);
+%separate_data(type=FAC);
