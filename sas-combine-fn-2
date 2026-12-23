@@ -1,12 +1,107 @@
-if prxmatch(
-                '/^\d+[A-Z]?(-\d+[A-Z]?)?( \d+\/\d+)?( |$)/',
-                Standard_Address
-            ) then
 
-                House_Number = prxchange(
-                    's/^(\d+[A-Z]?(-\d+[A-Z]?)?( \d+\/\d+)?)( .*)?$/$1/',
-                    1,
-                    Standard_Address
-                );
+/*=========================================================
+    08. PROC SQL COMPARISON
+=========================================================*/
 
-        end;
+%macro compare_data(type=);
+
+    proc sql;
+
+        create table work.&type._Compared as
+
+        select a.*,
+
+            case
+
+                when a.Source_Data = "LIBRARY"
+
+                /* Prevent missing keys from matching */
+
+                and not missing(a.##)
+                and not missing(a.##)
+                and not missing(a.##)
+                and not missing(a.##)
+
+                and exists (
+
+                    select 1
+
+                    from work.&type._Prepared as b
+
+                    where b.Source_Data = "##"
+
+                    /* Primary matching keys */
+
+                    and a.## = b.##
+                    and a.## = b.##
+                    and a.Specialty_Key = b.Specialty_Key
+
+                    and not missing(b.Standard_Address)
+
+                    /* House number validation */
+
+                    and (
+
+                        a.Starts_With_Number = 0
+
+                        or b.Starts_With_Number = 0
+
+                        or (
+                            not missing(a.House_Number)
+                            and a.House_Number = b.House_Number
+                        )
+
+                    )
+
+                    /* Address matching */
+
+                    and (
+
+                        /* Layer 1: Original first 7 */
+
+                        (
+                            lengthn(a.Original_Address) >= &match_length.
+                            and lengthn(b.Original_Address) >= &match_length.
+
+                            and substrn(a.Original_Address,1,&match_length.)
+                              = substrn(b.Original_Address,1,&match_length.)
+                        )
+
+                        or
+
+                        /* Layer 2: Standardized first 7 */
+
+                        (
+                            lengthn(a.Standard_Address) >= &match_length.
+                            and lengthn(b.Standard_Address) >= &match_length.
+
+                            and substrn(a.Standard_Address,1,&match_length.)
+                              = substrn(b.Standard_Address,1,&match_length.)
+                        )
+
+                        or
+
+                        /* Layer 3: Full standardized address */
+
+                        a.Standard_Address = b.Standard_Address
+
+                    )
+
+                )
+
+                then 1
+                else 0
+
+            end as Match
+
+        from work.&type._Prepared as a;
+
+    quit;
+
+    %if &sqlrc. ne 0 %then %abort cancel;
+
+%mend;
+
+
+%compare_data(type=PRAC);
+%compare_data(type=FAC);
